@@ -95,6 +95,7 @@ All tunable parameters are exposed via `CsharpBgapiOptions`:
 | `DefaultBaudRate` | 115200 | Default baud rate for serial port communication |
 | `SerialReadTimeoutMs` | 1000 | Serial port read timeout (ms) |
 | `SerialWriteTimeoutMs` | 1000 | Serial port write timeout (ms) |
+| `AssertControlLines` | true | Whether `Open` raises DTR, and RTS when there is no hardware handshake. Set to `false` for a port with no modem lines, such as a Linux pseudo-terminal |
 | `PartialFrameTimeoutMs` | 500 | How long a partially received frame waits for the rest of its payload before the receive path abandons it and resyncs (ms) |
 | `ReadExactMaxRetries` | 5 | Deprecated, no longer read — superseded by `PartialFrameTimeoutMs` |
 | `ResponseTimeoutSeconds` | 2.0 | Default timeout for command responses |
@@ -146,6 +147,7 @@ services.AddCsharpBgapi(options =>
     "DefaultBaudRate": 115200,
     "SerialReadTimeoutMs": 1000,
     "SerialWriteTimeoutMs": 1000,
+    "AssertControlLines": true,
     "PartialFrameTimeoutMs": 500,
     "ResponseTimeoutSeconds": 2.0,
     "ReaderLoopReadTimeoutMs": 100,

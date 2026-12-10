@@ -108,13 +108,20 @@ internal sealed class BgapiConnector : IDisposable
         port.ReadTimeout = _config.SerialReadTimeoutMs;
         port.WriteTimeout = _config.SerialWriteTimeoutMs;
         port.Handshake = handshake;
-        port.DtrEnable = true;
 
-        // Match PySerial: assert RTS even without hardware flow control.
-        // With Handshake.RequestToSend, the driver manages RTS automatically.
-        if (handshake == Handshake.None)
+        // A port with no modem lines cannot have them raised: a Linux pseudo-terminal fails the
+        // open with "Inappropriate ioctl for device" (2026-12-09). These used to be set on every
+        // port, so such a port could not be opened at all; AssertControlLines turns them off.
+        if (_config.AssertControlLines)
         {
-            port.RtsEnable = true;
+            port.DtrEnable = true;
+
+            // Match PySerial: assert RTS even without hardware flow control.
+            // With Handshake.RequestToSend, the driver manages RTS automatically.
+            if (handshake == Handshake.None)
+            {
+                port.RtsEnable = true;
+            }
         }
 
         try

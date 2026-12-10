@@ -1,3 +1,4 @@
+using System.IO.Ports;
 using CsharpBgapi.Protocol;
 using CsharpBgapi.Serial;
 using CsharpBgapi.Validation;
@@ -164,5 +165,63 @@ public class BgapiConnectorStreamTests
         replacement.Inject(Wire.Event(Definitions, 2));
         Wire.Sequence(connector.ReadMessage(Protocol, TimeSpan.FromSeconds(1))!).Should().Be(2);
         connector.ReadMessage(Protocol, TimeSpan.Zero).Should().BeNull();
+    }
+
+    // Open used to raise DTR on every port, and RTS when there was no hardware handshake, with no
+    // way to turn that off. A port with no modem lines could not be opened: on 2026-12-09
+    // BgapiDevice.Open on a socat pseudo-terminal threw "IOException: Inappropriate ioctl for
+    // device" from SerialStream.set_DtrEnable. The first two facts pin what stays the default.
+    [Fact]
+    public void Open_DefaultOptionsWithNoHandshake_RaisesDtrAndRts()
+    {
+        using var port = new SimulatedConnection();
+        using var connector = new BgapiConnector(Options.Create(new CsharpBgapiOptions()), NullLogger.Instance, (_, _) => port);
+
+        connector.Open("simulated", handshake: Handshake.None);
+
+        port.DtrEnable.Should().BeTrue();
+        port.RtsEnable.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Open_DefaultOptionsWithRequestToSend_RaisesDtrAndLeavesRtsToTheDriver()
+    {
+        using var port = new SimulatedConnection();
+        using var connector = new BgapiConnector(Options.Create(new CsharpBgapiOptions()), NullLogger.Instance, (_, _) => port);
+
+        connector.Open("simulated", handshake: Handshake.RequestToSend);
+
+        port.DtrEnable.Should().BeTrue();
+        port.RtsEnable.Should().BeFalse("the driver manages RTS under a hardware handshake");
+        port.Handshake.Should().Be(Handshake.RequestToSend);
+    }
+
+    [Fact]
+    public void Open_AssertControlLinesOffWithNoHandshake_RaisesNeitherLine()
+    {
+        using var port = new SimulatedConnection();
+        var options = Options.Create(new CsharpBgapiOptions { AssertControlLines = false });
+        using var connector = new BgapiConnector(options, NullLogger.Instance, (_, _) => port);
+
+        connector.Open("simulated", handshake: Handshake.None);
+
+        port.DtrEnable.Should().BeFalse();
+        port.RtsEnable.Should().BeFalse();
+        port.IsOpen.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Open_AssertControlLinesOffWithRequestToSend_RaisesNeitherLineAndKeepsTheHandshake()
+    {
+        using var port = new SimulatedConnection();
+        var options = Options.Create(new CsharpBgapiOptions { AssertControlLines = false });
+        using var connector = new BgapiConnector(options, NullLogger.Instance, (_, _) => port);
+
+        connector.Open("simulated", handshake: Handshake.RequestToSend);
+
+        port.DtrEnable.Should().BeFalse();
+        port.RtsEnable.Should().BeFalse();
+        port.Handshake.Should().Be(Handshake.RequestToSend);
+        port.IsOpen.Should().BeTrue();
     }
 }

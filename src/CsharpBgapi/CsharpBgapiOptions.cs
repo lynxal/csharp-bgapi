@@ -16,6 +16,19 @@ public sealed class CsharpBgapiOptions
     public int SerialWriteTimeoutMs { get; set; } = 1000;
 
     /// <summary>
+    /// Whether <c>Open</c> raises the port's control lines: DTR, and RTS when there is no hardware
+    /// handshake. Turn it off for a port that has no modem lines, such as a Linux pseudo-terminal.
+    /// </summary>
+    /// <remarks>
+    /// <c>Open</c> used to raise them unconditionally, so a pseudo-terminal could not be opened at
+    /// all: on 2026-12-09 <c>BgapiDevice.Open</c> on a <c>socat</c> pty threw
+    /// <c>IOException: Inappropriate ioctl for device</c> from <c>SerialStream.set_DtrEnable</c>.
+    /// The lines are not skipped on failure instead, because a real port whose DTR cannot be
+    /// raised would then open with nothing but a log line to say so.
+    /// </remarks>
+    public bool AssertControlLines { get; set; } = true;
+
+    /// <summary>
     /// How long a partially received frame may wait for the rest of its payload before the receive
     /// path abandons it and resyncs. A frame that never completes means a payload byte was lost or
     /// the header's length bits are corrupt; keeping it would fold the next real frame's bytes into

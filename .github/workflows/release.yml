@@ -7,6 +7,11 @@ on:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    # Naming any permission drops the rest to none, so both are listed: id-token lets the job ask
+    # GitHub for the OIDC token nuget.org trades for a key, contents lets it create the GitHub Release.
+    permissions:
+      id-token: write
+      contents: write
 
     steps:
       - uses: actions/checkout@v4
@@ -61,8 +66,19 @@ jobs:
             artifacts/validation/packages/manifest.json
             artifacts/validation/packages/command-*.log
 
+      # nuget.org Trusted Publishing: the job proves it is this repository's release.yml and gets a
+      # key that lives one hour, so it is asked for right before the push. The stored NUGET_API_KEY
+      # secret this replaced expired unnoticed and failed the v1.2.0 release on 2026-12-10 with
+      # "403 (The specified API key has expired)". NUGET_USER is the nuget.org profile name that
+      # owns the policy, not an email address.
+      - name: NuGet login
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: ${{ secrets.NUGET_USER }}
+
       - name: Push to NuGet
-        run: dotnet nuget push ./artifacts/*.nupkg --api-key ${{ secrets.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
+        run: dotnet nuget push ./artifacts/*.nupkg --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
